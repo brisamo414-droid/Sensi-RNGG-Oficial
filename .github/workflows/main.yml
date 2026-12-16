@@ -29,6 +29,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Instalar unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
+
       - name: Extrair ZIP
         run: |
           ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
@@ -39,13 +42,16 @@ jobs:
           test -n "$DIR" || { echo "package.json não encontrado"; exit 1; }
           cp -a "$DIR"/. .
 
+      - name: Ajustar versões compatíveis
+        run: |
+          npm pkg set dependencies.react="19.1.0"
+          npm pkg set dependencies.react-dom="19.1.0"
+          npm pkg set dependencies.@react-native-community/slider="5.0.1"
+
       - name: Instalar dependências
         run: npm install
 
-      - name: Corrigir versões compatíveis do Expo
-        run: npx expo install --fix
-
-      - name: Gerar Android
+      - name: Preparar Android
         run: npx expo prebuild --platform android --clean --non-interactive
 
       - name: Compilar APK
@@ -54,7 +60,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
-      - name: Salvar APK
+      - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
           name: Sensi-RNGG-APK
