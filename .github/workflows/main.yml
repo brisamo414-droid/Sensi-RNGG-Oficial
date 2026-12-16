@@ -1,0 +1,64 @@
+
+name: Gerar APK Sensi RNGG
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
+
+      - name: Extrair ZIP do aplicativo
+        run: |
+          ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ZIP não encontrado"
+            exit 1
+          fi
+          mkdir projeto
+          unzip -o "$ZIP" -d projeto
+          DIR=$(find projeto -name package.json -printf '%h\n' | head -n 1)
+          if [ -z "$DIR" ]; then
+            echo "package.json não encontrado"
+            exit 1
+          fi
+          cp -a "$DIR"/. .
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Preparar Android
+        run: npx expo prebuild --platform android --clean
+
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sensi-RNGG-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
