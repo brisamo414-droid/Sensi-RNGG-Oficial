@@ -44,6 +44,40 @@ jobs:
           npm pkg set dependencies.@react-native-community/slider="5.0.1"
           npm install
 
+      - name: Identificar modulo Expo com configuracao incompleta
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+
+          function scan(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              if (entry.name === '.git') continue;
+              const full = path.join(dir, entry.name);
+
+              if (entry.isDirectory()) {
+                scan(full);
+              } else if (entry.name === 'expo-module.config.json') {
+                try {
+                  const config = JSON.parse(fs.readFileSync(full, 'utf8'));
+                  const projects = config.android?.modules || config.android?.projects || [];
+                  for (const project of projects) {
+                    if (project.publication && !project.publication.version) {
+                      console.log('MODULO COM VERSION AUSENTE:', full);
+                      console.log(JSON.stringify(project.publication));
+                    }
+                  }
+                } catch (e) {
+                  console.log('Erro lendo:', full, e.message);
+                }
+              }
+            }
+          }
+
+          scan('node_modules');
+          console.log('Verificacao concluida.');
+          NODE
+
       - name: Gerar projeto Android
         run: |
           CI=1 npx expo prebuild --platform android --clean
