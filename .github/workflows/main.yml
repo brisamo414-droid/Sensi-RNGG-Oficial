@@ -7,60 +7,54 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar repositório
+      - name: Baixar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Node
+      - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
 
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: 17
 
-      - name: Instalar unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
-
-      - name: Extrair ZIP
+      - name: Extrair projeto ZIP
         run: |
-          ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
-          test -n "$ZIP" || { echo "ZIP não encontrado"; exit 1; }
-          mkdir projeto
-          unzip -o "$ZIP" -d projeto
-          DIR=$(find projeto -name package.json -printf '%h\n' | head -n 1)
-          test -n "$DIR" || { echo "package.json não encontrado"; exit 1; }
+          ZIP="Sensi_RNGG_RECONSTRUCAO_CORRIGIDA.zip"
+          unzip -o "$ZIP" -d extracted
+          DIR=$(find extracted -name package.json -printf '%h\n' | head -n 1)
+          if [ -z "$DIR" ]; then
+            echo "package.json nao encontrado no ZIP"
+            exit 1
+          fi
           cp -a "$DIR"/. .
 
-      - name: Ajustar versões compatíveis
+      - name: Ajustar dependencias
         run: |
           npm pkg set dependencies.react="19.1.0"
           npm pkg set dependencies.react-dom="19.1.0"
           npm pkg set dependencies.@react-native-community/slider="5.0.1"
+          npm install
 
-      - name: Instalar dependências
-        run: npm install
-
-      - name: Preparar Android
-        run: npx expo prebuild --platform android --clean --non-interactive
-
-      - name: Compilar APK
-        working-directory: android
+      - name: Gerar projeto Android
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          CI=1 npx expo prebuild --platform android --clean
 
-      - name: Disponibilizar APK
+      - name: Compilar APK e mostrar erro detalhado
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug --stacktrace
+
+      - name: Salvar APK
         uses: actions/upload-artifact@v4
         with:
           name: Sensi-RNGG-APK
