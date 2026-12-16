@@ -7,6 +7,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,49 +18,43 @@ jobs:
       - name: Baixar repositório
         uses: actions/checkout@v4
 
-      - name: Preparar Java
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Preparar Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Instalar unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
-
-      - name: Extrair ZIP do aplicativo
+      - name: Extrair ZIP
         run: |
           ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "ZIP não encontrado"
-            exit 1
-          fi
+          test -n "$ZIP" || { echo "ZIP não encontrado"; exit 1; }
           mkdir projeto
           unzip -o "$ZIP" -d projeto
           DIR=$(find projeto -name package.json -printf '%h\n' | head -n 1)
-          if [ -z "$DIR" ]; then
-            echo "package.json não encontrado"
-            exit 1
-          fi
+          test -n "$DIR" || { echo "package.json não encontrado"; exit 1; }
           cp -a "$DIR"/. .
 
       - name: Instalar dependências
         run: npm install
 
-      - name: Preparar Android
-        run: npx expo prebuild --platform android --clean
+      - name: Corrigir versões compatíveis do Expo
+        run: npx expo install --fix
+
+      - name: Gerar Android
+        run: npx expo prebuild --platform android --clean --non-interactive
 
       - name: Compilar APK
+        working-directory: android
         run: |
-          cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon assembleDebug
 
-      - name: Disponibilizar APK
+      - name: Salvar APK
         uses: actions/upload-artifact@v4
         with:
           name: Sensi-RNGG-APK
